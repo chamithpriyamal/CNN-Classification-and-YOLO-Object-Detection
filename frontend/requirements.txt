@@ -1,0 +1,10 @@
+# Cat-mug demo app. Tested with Python 3.13, gradio 6.32, tensorflow 2.21, ultralytics 8.4.
+# On Windows use Python 3.11, 3.12 or 3.13 (64-bit).
+gradio>=5.0,<7
+tensorflow>=2.16        # includes Keras 3, which loads .keras files
+ultralytics>=8.3        # YOLO11; installs PyTorch
+pyyaml
+pandas
+matplotlib
+pillow
+numpy

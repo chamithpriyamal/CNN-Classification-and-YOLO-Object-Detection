@@ -1,0 +1,13 @@
+﻿Dataset/
+Classification/
+combined/
+*_TEMP/
+*_TEMP.csv
+*.zip
+*.pdf
+*.keras
+*.pt
+*.h5
+runs/
+.venv/
+__pycache__/

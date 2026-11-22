@@ -1,0 +1,29 @@
+# Settings for the cat-mug demo app.
+# Paths are relative to this file's folder (or use full Windows paths like C:/Users/you/...).
+
+cnn:
+  model_path: models/cnn.keras      # Keras classifier (Target_Absent=0, Target_Present=1)
+  image_size: [224, 224]            # [height, width] the CNN was trained on
+  # How pixels are scaled before the CNN sees them:
+  #   auto  -> if the model has a Rescaling layer, send raw 0-255 pixels; otherwise divide by 255
+  #   model -> always send raw 0-255 pixels (model scales itself)
+  #   app   -> always divide by 255 in the app
+  rescale: auto
+  threshold: 0.5                    # probability of Target_Present needed to say "present"
+  class_names: [Target_Absent, Target_Present]
+
+yolo:
+  model_path: models/yolo_best.pt   # Ultralytics weights (runs/detect/train/weights/best.pt)
+  conf: 0.25                        # default confidence slider value
+  iou: 0.45
+  image_size: 640
+
+results:
+  folder: results                   # PNGs, metrics.csv, cnn_history.csv, yolo_results.csv go here
+
+app:
+  title: Cat-Mug Detector
+  subtitle: Deep Learning Final Project 2026
+  host: 127.0.0.1
+  port: 7860
+  share: false                      # true gives a temporary public gradio.live link
