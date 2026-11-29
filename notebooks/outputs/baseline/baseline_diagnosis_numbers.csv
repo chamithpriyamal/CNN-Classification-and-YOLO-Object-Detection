@@ -1,0 +1,10 @@
+,value
+epochs trained,30.0
+final train accuracy,1.0
+final val accuracy,0.818
+train-val accuracy gap (final),0.182
+final train loss,0.0
+final val loss,3.464
+epoch with lowest val loss,9.0
+lowest val loss,0.53
+best val accuracy (any epoch),0.879
