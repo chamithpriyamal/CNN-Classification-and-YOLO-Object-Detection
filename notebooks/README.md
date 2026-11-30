@@ -3,7 +3,7 @@
 | Notebook | Owner | Status |
 |---|---|---|
 | `cnn_baseline.ipynb` | Member 2 (Amit) | done: baseline CNN, curves, diagnosis |
-| `cnn_optimized.ipynb` | Member 3 (Shahana) | to do |
+| `cnn_optimized.ipynb` | Member 3 (Shahana) | done: experiments, validation-based model selection, saved model and evaluation results |
 | `yolo11n.ipynb` | Member 4 (Umesha) | to do |
 
 ## cnn_baseline.ipynb (Milestone 2, steps 6–8)

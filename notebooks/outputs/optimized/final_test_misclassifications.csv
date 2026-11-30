@@ -1,0 +1,11 @@
+file,error_type,actual,predicted,probability_target_present
+Classification\test\Target_Absent\m1_s08_neg_023.jpg,false_positive,Target_Absent,Target_Present,0.9765210151672363
+Classification\test\Target_Absent\m2_s05_neg_017.jpg,false_positive,Target_Absent,Target_Present,0.8657399415969849
+Classification\test\Target_Absent\m4_s02_neg_004.jpg,false_positive,Target_Absent,Target_Present,0.7435050010681152
+Classification\test\Target_Present\m1_s06_pos_023.jpg,false_negative,Target_Present,Target_Absent,0.2818002700805664
+Classification\test\Target_Present\m1_s06_pos_024.jpg,false_negative,Target_Present,Target_Absent,0.33532243967056274
+Classification\test\Target_Present\m3_s05_pos_008.jpg,false_negative,Target_Present,Target_Absent,0.434128075838089
+Classification\test\Target_Present\m3_s07_pos_011.jpg,false_negative,Target_Present,Target_Absent,0.3913375437259674
+Classification\test\Target_Present\m3_s08_pos_012.jpg,false_negative,Target_Present,Target_Absent,0.19410425424575806
+Classification\test\Target_Present\m3_s12_pos_018.jpg,false_negative,Target_Present,Target_Absent,0.19657154381275177
+Classification\test\Target_Present\m3_s16_pos_023.jpg,false_negative,Target_Present,Target_Absent,0.21824446320533752
