@@ -1,0 +1,2 @@
+model,accuracy,precision,recall,f1
+baseline_cnn (val),0.818,0.867,0.765,0.812
