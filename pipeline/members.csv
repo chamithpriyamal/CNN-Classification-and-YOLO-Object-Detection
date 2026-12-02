@@ -2,4 +2,4 @@ member_id,name,source
 m1,Chamith,../Chamith_dataset_clean.zip
 m2,Amit,../amit_clean.zip
 m3,Shahana,../Shahana_final.zip
-#m4,Umesha,../umesha_clean.zip   <- remove the # when Umesha's zip is in the folder
+m4,Umesha,../umesha_mug.zip

@@ -1,0 +1,21 @@
+CAT-MUG DATASET CHECK
+============================================================
+Images: 220  (pos 114, neg 106)   boxes: 114
+Sessions (member_session groups): 56
+
+Per member / session (pos/neg):
+  m1 Chamith: 29 pos, 26 neg | s01 4/0, s02 3/0, s03 2/1, s04 8/6, s05 4/7, s06 3/1, s07 2/6, s08 1/3, s09 2/2
+  m2 Amit: 30 pos, 25 neg | s01 5/4, s02 9/5, s03 3/1, s04 9/5, s05 2/3, s06 2/1, s07 0/6
+  m3 Shahana: 25 pos, 25 neg | s01 3/3, s02 1/1, s03 1/1, s04 2/2, s05 2/2, s06 1/1, s07 1/1, s08 1/1, s09 2/2, s10 1/1, s11 2/2, s12 1/1, s13 1/1, s14 2/2, s15 1/1, s16 1/1, s17 1/1, s18 1/1
+  m4 Umesha: 30 pos, 30 neg | s01 1/2, s02 2/2, s03 1/1, s04 1/1, s05 3/1, s06 2/0, s07 1/1, s08 1/1, s09 2/1, s10 2/1, s11 1/1, s12 2/1, s13 4/0, s14 1/1, s15 2/3, s16 1/0, s17 1/0, s18 1/0, s19 1/0, s20 0/3, s21 0/4, s22 0/6
+
+ERRORS (0):
+  none
+
+WARNINGS (0):
+  none
+
+INFO (1):
+  - near-duplicate (5 bits): m1_s06_pos_022 ~ m1_s06_pos_023  (same session, OK)
+
+Contact sheets: combined/contact_sheets

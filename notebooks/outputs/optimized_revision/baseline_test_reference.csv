@@ -1,0 +1,2 @@
+run,accuracy,precision,recall,f1,note
+baseline,0.788,0.857,0.706,0.774,Rounded values printed by submitted notebook
