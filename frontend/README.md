@@ -10,7 +10,7 @@ The tabs follow the presentation order:
 | **3 · Try it** | Upload a photo or click a test example. The CNN's answer and probability sit next to YOLO's boxes. The examples include the hard cases (face turned away, far away, clutter, navy laptop, mortar bowl). |
 | **4 · Live webcam** | Live YOLO boxes on the laptop camera (the finale). |
 
-Models: **CNN = D_bs8** (`notebooks/cnn_optimized_extra.ipynb`) in `models/cnn.keras`, **YOLO = yolo11n run A_640** (`notebooks/yolo11n.ipynb`) in `models/yolo_best.pt`. Both files are git-ignored, so copy them in by hand on a new computer.
+Models: **CNN = D_bs8** (`notebooks/cnn_optimized_extra.ipynb`) in `models/cnn.keras`, **YOLO = yolo11n run A_640** (`notebooks/yolo11n.ipynb`) in `models/yolo_best.pt`. Both files are in git, so a fresh `git clone` has everything the app needs.
 
 All numbers and plots are read from files already in the repo (`notebooks/outputs/`, `pipeline/split_list_FINAL.csv`, `frontend/assets/`). Nothing is retrained.
 
@@ -22,7 +22,7 @@ frontend/
   config.yaml             all settings (model paths, result folders, threshold, port)
   prepare_demo_assets.py  rebuilds examples/ and assets/ from the repo (only needed if they are missing)
   requirements.txt
-  models/                 cnn.keras (D_bs8) and yolo_best.pt (A_640), not in git
+  models/                 cnn.keras (D_bs8) and yolo_best.pt (A_640)
   examples/               9 test photos + examples.csv (the note shown for each one)
   assets/                 dataset photo grid, opt_D plots taken from cnn_optimized.ipynb, D_bs8 error grid
   results/                optional: extra PNGs dropped here show up under Results > Other files

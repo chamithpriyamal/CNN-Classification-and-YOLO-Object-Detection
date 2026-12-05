@@ -7,6 +7,9 @@ combined/
 *.pdf
 *.keras
 *.pt
+# Demo models (final CNN D_bs8, final YOLO A_640) are kept in git on purpose
+!frontend/models/cnn.keras
+!frontend/models/yolo_best.pt
 *.h5
 runs/
 .venv/
