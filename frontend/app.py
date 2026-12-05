@@ -1,10 +1,13 @@
-"""Cat-Mug demo app (Gradio).
+"""Cat-Mug demo app (Gradio) for the final presentation.
 
-Tabs:
-  Predict  - upload a photo: CNN says Target Present/Absent, YOLO draws boxes.
-  Webcam   - live YOLO boxes on the laptop camera.
-  Results  - training curves, confusion matrices and the CNN vs YOLO table,
-             read from the results/ folder.
+Tabs (in presentation order):
+  1 · Dataset       split table, per-member counts, sample photos with boxes, data.yaml   (Milestone 1)
+  2 · Results       CNN baseline, CNN optimization, YOLO, CNN vs YOLO                     (Milestones 2-3)
+  3 · Try it        CNN yes/no + probability next to YOLO boxes; hard test photos as one-click examples
+  4 · Live webcam   live YOLO boxes on the laptop camera
+
+All numbers and plots are read from files already in the repo (notebooks/outputs/,
+pipeline/split_list_FINAL.csv, frontend/assets/). Nothing is retrained.
 
 Run:  python app.py            (uses config.yaml next to this file)
       python app.py --config other.yaml
@@ -46,6 +49,13 @@ DEFAULT_CONFIG = {
     },
     "yolo": {"model_path": "models/yolo_best.pt", "conf": 0.25, "iou": 0.45, "image_size": 640},
     "results": {"folder": "results"},
+    "paths": {
+        "outputs": "../notebooks/outputs",
+        "assets": "assets",
+        "examples": "examples",
+        "split_csv": "../pipeline/split_list_FINAL.csv",
+        "data_yaml": "../notebooks/outputs/yolo/data.yaml",
+    },
     "app": {
         "title": "Cat-Mug Detector",
         "subtitle": "Deep Learning Final Project 2026",
@@ -107,6 +117,7 @@ class CNNClassifier:
             self.status = f"Could not load CNN model `{self.path.name}`: {e}"
             self.model = None
             return
+        self.model, n_aug = _strip_augmentation(self.model, keras)
         has_rescaling = _has_rescaling_layer(self.model)
         if self.rescale_mode == "app":
             self.divide_by_255 = True
@@ -116,8 +127,8 @@ class CNNClassifier:
             self.divide_by_255 = not has_rescaling
         where = "in the app (/255)" if self.divide_by_255 else "inside the model"
         self.status = (
-            f"CNN loaded: `{self.path.name}` · input {self.size[0]}×{self.size[1]} · "
-            f"pixel scaling {where}"
+            f"CNN loaded: `{self.path.name}` ({self.model.name}) · input {self.size[0]}×{self.size[1]} · "
+            f"pixel scaling {where}" + (f" · {n_aug} augmentation layers switched off" if n_aug else "")
         )
 
     @property
@@ -126,8 +137,12 @@ class CNNClassifier:
 
     def predict(self, img: Image.Image) -> tuple[str, dict]:
         """Return (verdict text, {class_name: probability})."""
+        import keras
         h, w = self.size
-        x = np.asarray(img.convert("RGB").resize((w, h), Image.BILINEAR), dtype=np.float32)
+        # Same resize as image_dataset_from_directory in the notebooks (bilinear, no antialias),
+        # so the app gives the same probabilities as the notebook test run.
+        x = np.asarray(img.convert("RGB"), dtype=np.float32)
+        x = np.asarray(keras.ops.image.resize(x, (h, w), interpolation="bilinear", antialias=False))
         if self.divide_by_255:
             x = x / 255.0
         out = np.asarray(self.model.predict(x[None, ...], verbose=0)).reshape(-1)
@@ -147,6 +162,33 @@ class CNNClassifier:
         conf = p_present if present else 1 - p_present
         verdict = f"{'✅' if present else '❌'} {label.replace('_', ' ')} ({conf:.1%} confident)"
         return verdict, probs
+
+
+def _strip_augmentation(model, keras):
+    """Rebuild the CNN without its Random* augmentation layers.
+
+    The optimized CNNs have RandomFlip/RandomRotation/... inside the model. The .keras file
+    stores them with training=True, and newer Keras versions (3.15+) then keep augmenting at
+    prediction time, so the same photo gives a different answer every time. Augmentation is
+    only meant for training, so the app removes those layers. Works for a plain layer chain
+    (input -> layers -> output), which is how all our CNNs are built.
+    """
+    layers = list(model.layers)
+    aug = [l for l in layers if l.__class__.__name__.startswith("Random")]
+    if not aug:
+        return model, 0
+    try:
+        inp = keras.Input(shape=model.input_shape[1:])
+        x = inp
+        for layer in layers:
+            if layer.__class__.__name__ in ("InputLayer",) or layer in aug:
+                continue
+            x = layer(x)
+        clean = keras.Model(inp, x, name=model.name)
+        return clean, len(aug)
+    except Exception as e:  # pragma: no cover
+        print(f"[cnn] could not remove augmentation layers ({e}); predictions may vary run to run")
+        return model, 0
 
 
 def _has_rescaling_layer(model) -> bool:
@@ -243,79 +285,137 @@ def _font(size: int):
     return ImageFont.load_default()
 
 
-# --------------------------------------------------------------------------- results
+# --------------------------------------------------------------------------- result files
 
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 
 
-def results_images(folder: Path) -> list[tuple[str, str]]:
+class Files:
+    """Finds the result files that are already in the repo (notebooks/outputs, pipeline, assets)."""
+
+    def __init__(self, cfg: dict):
+        p = cfg["paths"]
+        self.out = resolve(cfg, p["outputs"])
+        self.assets = resolve(cfg, p["assets"])
+        self.split_csv = resolve(cfg, p["split_csv"])
+        self.data_yaml = resolve(cfg, p["data_yaml"])
+        self.extra = resolve(cfg, cfg["results"]["folder"])
+        self.examples = resolve(cfg, p["examples"])
+
+    def img(self, rel: str, base: Path | None = None) -> str | None:
+        f = (base or self.out) / rel
+        return str(f) if f.exists() else None
+
+    def csv(self, rel: str, base: Path | None = None, **kw) -> pd.DataFrame | None:
+        f = (base or self.out) / rel
+        if not f.exists():
+            return None
+        try:
+            return pd.read_csv(f, **kw)
+        except Exception as e:
+            print(f"[results] could not read {f}: {e}")
+            return None
+
+
+def gallery(*items: tuple[str | None, str]) -> list[tuple[str, str]]:
+    return [(p, cap) for p, cap in items if p]
+
+
+def missing(*names: str) -> str:
+    return "*Not found: " + ", ".join(f"`{n}`" for n in names) + ". Run the notebook or `prepare_demo_assets.py`.*"
+
+
+def round_df(df: pd.DataFrame | None, nd: int = 3) -> pd.DataFrame | None:
+    if df is None:
+        return None
+    return df.round(nd)
+
+
+def split_tables(f: Files):
+    """Split table (pos/neg per split) and images per member, from pipeline/split_list_FINAL.csv."""
+    if not f.split_csv.exists():
+        return None, None
+    df = pd.read_csv(f.split_csv)
+    rows = []
+    for name, part in [("train", df[df.split == "train"]), ("val", df[df.split == "val"]),
+                       ("test", df[df.split == "test"]), ("all", df)]:
+        rows.append({"split": name,
+                     "positive (mug)": int((part.cls == "pos").sum()),
+                     "negative (no mug)": int((part.cls == "neg").sum()),
+                     "total": len(part),
+                     "%": round(100 * len(part) / len(df), 1),
+                     "sessions": part.session_group.nunique()})
+    split = pd.DataFrame(rows)
+    m = df.pivot_table(index="member", columns="split", values="file", aggfunc="count", fill_value=0)
+    m = m.reindex(columns=["train", "val", "test"], fill_value=0)
+    m["total"] = m.sum(axis=1)
+    m["sessions"] = df.groupby("member")["session_group"].nunique()
+    m.columns.name = None
+    return split, m.reset_index()
+
+
+def cnn_vs_yolo(f: Files) -> pd.DataFrame | None:
+    rows = []
+    final = f.csv("optimized_extra/test_metrics_extra.csv")
+    if final is not None:
+        r = final.iloc[0].to_dict()
+        r["model"] = f"CNN {r['model']} (FINAL CNN)"
+        rows.append(r)
+    comp = f.csv("yolo/cnn_vs_yolo_test.csv")
+    if comp is not None:
+        for _, r in comp.iterrows():
+            r = r.to_dict()
+            if str(r["model"]).startswith("CNN"):
+                r["model"] = "CNN opt_D (earlier model)"
+            else:
+                r["model"] = f"{r['model']} (FINAL detector)"
+            rows.append(r)
+    if not rows:
+        return None
+    df = pd.DataFrame(rows)
+    cols = ["model", "accuracy", "precision", "recall", "f1", "TN", "FP", "FN", "TP"]
+    df = df[[c for c in cols if c in df.columns]]
+    # YOLO first, then final CNN, then the earlier CNN
+    order = df["model"].map(lambda m: 0 if "YOLO" in m else (1 if "FINAL" in m else 2))
+    return df.assign(_o=order).sort_values("_o").drop(columns="_o").reset_index(drop=True).round(3)
+
+
+def load_examples(f: Files) -> list[list[str]]:
+    if not f.examples.exists():
+        return []
+    notes = {}
+    csvf = f.examples / "examples.csv"
+    if csvf.exists():
+        for _, r in pd.read_csv(csvf).iterrows():
+            truth = "mug present" if r["truth"] == "Target_Present" else "no mug"
+            notes[r["file"]] = f"Truth: {truth}. {r['note']}"
+        order = list(notes)
+    else:
+        order = []
+    files = sorted((p for p in f.examples.glob("*") if p.suffix.lower() in IMG_EXT),
+                   key=lambda p: (order.index(p.name) if p.name in order else 99, p.name))
+    return [[str(p), notes.get(p.name, "Your own photo / unlabelled example.")] for p in files]
+
+
+def other_results(folder: Path) -> list[tuple[str, str]]:
     if not folder.exists():
         return []
     files = sorted(p for p in folder.rglob("*") if p.suffix.lower() in IMG_EXT)
     return [(str(p), p.stem.replace("_", " ")) for p in files]
 
 
-def results_table(folder: Path) -> pd.DataFrame | None:
-    f = folder / "metrics.csv"
-    if f.exists():
-        try:
-            return pd.read_csv(f)
-        except Exception as e:
-            print(f"[results] could not read {f}: {e}")
-    return None
-
-
-def cnn_curves(folder: Path):
-    """Plot Keras CSVLogger output (results/cnn_history.csv) if present."""
-    f = folder / "cnn_history.csv"
-    if not f.exists():
-        return None
-    df = pd.read_csv(f)
-    df.columns = [c.strip() for c in df.columns]
-    if "epoch" not in df:
-        df["epoch"] = range(len(df))
-    return _plot_pairs(df, "epoch", [("loss", "val_loss"), ("accuracy", "val_accuracy")], "CNN training")
-
-
-def yolo_curves(folder: Path):
-    """Plot Ultralytics results.csv (copy runs/detect/train/results.csv to results/yolo_results.csv)."""
-    f = folder / "yolo_results.csv"
-    if not f.exists():
-        return None
-    df = pd.read_csv(f)
-    df.columns = [c.strip() for c in df.columns]
-    pairs = [("train/box_loss", "val/box_loss"), ("metrics/mAP50(B)", "metrics/mAP50-95(B)")]
-    return _plot_pairs(df, "epoch", pairs, "YOLO training")
-
-
-def _plot_pairs(df, x, pairs, title):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    pairs = [p for p in pairs if any(c in df for c in p)]
-    if not pairs:
-        return None
-    fig, axes = plt.subplots(1, len(pairs), figsize=(5 * len(pairs), 3.6))
-    axes = np.atleast_1d(axes)
-    for ax, cols in zip(axes, pairs):
-        for c in cols:
-            if c in df:
-                ax.plot(df[x], df[c], label=c, linewidth=2)
-        ax.set_xlabel(x)
-        ax.grid(alpha=0.3)
-        ax.legend()
-    fig.suptitle(title)
-    fig.tight_layout()
-    return fig
-
-
 # --------------------------------------------------------------------------- UI
+
+CSS = """
+.verdict-box {font-size: 1.15em}
+footer {display: none !important}
+"""
+
 
 def build_app(cfg: dict) -> gr.Blocks:
     yolo = YOLODetector(cfg)  # load YOLO (PyTorch) first, see note at the top
     cnn = CNNClassifier(cfg)
-    res_dir = resolve(cfg, cfg["results"]["folder"])
+    f = Files(cfg)
     a = cfg["app"]
 
     def status_md():
@@ -325,20 +425,23 @@ def build_app(cfg: dict) -> gr.Blocks:
 
     def predict(img, conf):
         if img is None:
-            return "Upload a photo first.", None, None, None
-        verdict, probs, boxed, rows = "CNN model not loaded.", None, None, []
+            return "Upload a photo or click an example.", None, "", None, None
+        cnn_md, probs = "🔴 CNN model not loaded.", None
         if cnn.ready:
+            t = time.perf_counter()
             verdict, probs = cnn.predict(img)
+            cnn_md = f"### {verdict}\n*{(time.perf_counter() - t) * 1000:.0f} ms · whole-image yes/no answer, no location*"
+        yolo_md, boxed, table = "🔴 YOLO model not loaded.", None, None
         if yolo.ready:
             t = time.perf_counter()
             boxed, rows = yolo.detect(img, conf)
             ms = (time.perf_counter() - t) * 1000
             n = len(rows)
-            verdict += f"\n\nYOLO found **{n}** mug{'s' if n != 1 else ''} ({ms:.0f} ms)."
-        else:
-            verdict += "\n\nYOLO model not loaded."
-        table = pd.DataFrame(rows, columns=["class", "conf", "x1", "y1", "x2", "y2"])
-        return verdict, probs, boxed, table
+            head = (f"✅ Cat mug found: **{n}** box{'es' if n != 1 else ''}" if n
+                    else "❌ No cat mug found")
+            yolo_md = f"### {head}\n*{ms:.0f} ms · confidence threshold {conf:.2f}*"
+            table = pd.DataFrame(rows, columns=["class", "conf", "x1", "y1", "x2", "y2"])
+        return cnn_md, probs, yolo_md, boxed, table
 
     def webcam_frame(frame, conf):
         if frame is None or not yolo.ready:
@@ -346,60 +449,213 @@ def build_app(cfg: dict) -> gr.Blocks:
         boxed, _ = yolo.detect(Image.fromarray(frame), conf)
         return np.asarray(boxed)
 
-    def load_results():
-        imgs = results_images(res_dir)
-        table = results_table(res_dir)
-        note = ""
-        if not res_dir.exists() or (not imgs and table is None):
-            note = (f"No results yet. Put files in `{res_dir}`: PNG plots, `metrics.csv`, "
-                    "`cnn_history.csv` (Keras CSVLogger) and `yolo_results.csv` (Ultralytics results.csv).")
-        return note, cnn_curves(res_dir), yolo_curves(res_dir), table, imgs
-
-    examples_dir = cfg["_base"] / "examples"
-    examples = sorted(str(p) for p in examples_dir.glob("*") if p.suffix.lower() in IMG_EXT) if examples_dir.exists() else []
+    examples = load_examples(f)
+    split, per_member = split_tables(f)
 
     with gr.Blocks(title=a["title"]) as demo:
-        gr.Markdown(f"# 🐱☕ {a['title']}\n{a['subtitle']}")
-        gr.Markdown(status_md())
+        gr.Markdown(f"# 🐱☕ {a['title']}\n{a['subtitle']} · detecting one specific object: "
+                    "a black mug with a white cat face")
+        with gr.Accordion("Model status", open=not (cnn.ready and yolo.ready)):
+            gr.Markdown(status_md())
 
-        with gr.Tab("Predict"):
+        # ------------------------------------------------------------ Dataset (M1)
+        with gr.Tab("1 · Dataset"):
+            gr.Markdown(
+                "## Milestone 1 · Dataset (Member 1)\n"
+                "**Target:** one specific black mug with a white cat face. **Positives** show the mug, "
+                "**negatives** show the same kind of scenes without it (other mugs, black objects, clutter), "
+                "so the models must learn *this* mug, not just 'a dark cup'.\n\n"
+                "All four members took photos in their own places (sessions = one place/time). "
+                "A whole session always goes to one split, so near-duplicate photos never leak from train into test.")
             with gr.Row():
                 with gr.Column():
-                    inp = gr.Image(type="pil", label="Photo", sources=["upload", "clipboard", "webcam"])
-                    conf = gr.Slider(0.05, 0.95, value=yolo.default_conf, step=0.05, label="YOLO confidence threshold")
-                    btn = gr.Button("Predict", variant="primary")
-                    if examples:
-                        gr.Examples(examples, inputs=inp)
+                    gr.Markdown("### Train / val / test split (frozen, seed 42)")
+                    if split is not None:
+                        gr.Dataframe(split, interactive=False, wrap=True)
+                    else:
+                        gr.Markdown(missing("pipeline/split_list_FINAL.csv"))
+                    gr.Markdown("### Images per member")
+                    if per_member is not None:
+                        gr.Dataframe(per_member, interactive=False)
                 with gr.Column():
-                    verdict = gr.Markdown(label="CNN result")
-                    probs = gr.Label(label="CNN probabilities", num_top_classes=2)
-                    boxed = gr.Image(type="pil", label="YOLO detections")
-                    boxes = gr.Dataframe(label="Boxes (pixels)", interactive=False)
-            btn.click(predict, [inp, conf], [verdict, probs, boxed, boxes])
-            inp.upload(predict, [inp, conf], [verdict, probs, boxed, boxes])
+                    gr.Markdown(
+                        "### Labels and folder structure\n"
+                        "- **YOLO:** `Dataset/images/{train,val,test}` + `Dataset/labels/...`, one `.txt` per image, "
+                        "one line per box: `0 x_center y_center width height` (0–1). "
+                        "Negatives have an **empty** label file (no box = background).\n"
+                        "- **CNN:** `Classification/{train,val,test}/{Target_Absent,Target_Present}` "
+                        "(same images, same split).\n"
+                        "- Images resized to max side 1280 px.")
+                    gr.Markdown("### data.yaml")
+                    yaml_text = f.data_yaml.read_text(encoding="utf-8") if f.data_yaml.exists() else "not found"
+                    gr.Code(yaml_text, language="yaml")
+            gr.Markdown("### Sample training photos (green = ground-truth box)")
+            samples = sorted((f.assets / "dataset_samples").glob("*.jpg")) if f.assets.exists() else []
+            if samples:
+                gr.Gallery([(str(p), p.stem) for p in samples], columns=6, height=420,
+                           object_fit="cover", show_label=False)
+            else:
+                gr.Markdown(missing("assets/dataset_samples/"))
+            gt = f.img("yolo/gt_boxes_train_examples.png")
+            if gt:
+                gr.Image(gt, label="Box annotations check (from yolo11n.ipynb)", show_label=True, height=420)
 
-        with gr.Tab("Webcam"):
+        # ------------------------------------------------------------ Results (M2, M3)
+        with gr.Tab("2 · Results"):
+            with gr.Tabs():
+                with gr.Tab("CNN baseline"):
+                    gr.Markdown(
+                        "## Milestone 2 · CNN baseline (Member 2)\n"
+                        "Custom CNN from scratch: 4 × (Conv 3×3 + ReLU + MaxPool) with 32/64/128/128 filters → "
+                        "Flatten → Dense 128 → Dense 1 (sigmoid). Input 224×224, `Rescaling(1/255)` inside the model. "
+                        "Adam 1e-3, batch 16, 30 epochs, **no** regularisation.\n\n"
+                        "**Diagnosis: overfitting.** Train accuracy hits 100% while validation loss climbs "
+                        "from 0.53 (epoch 9) to 3.46.")
+                    with gr.Row():
+                        rr = f.csv("baseline/baseline_run_record.csv")
+                        if rr is not None:
+                            rr.columns = ["setting", "value"]
+                            gr.Dataframe(rr, label="Run record", interactive=False)
+                        vm = f.csv("baseline/baseline_val_metrics.csv")
+                        gr.Dataframe(round_df(vm), label="Validation metrics (33 images)", interactive=False) \
+                            if vm is not None else gr.Markdown(missing("baseline_val_metrics.csv"))
+                    gr.Gallery(gallery(
+                        (f.img("baseline/baseline_curves.png"), "Baseline loss / accuracy curves"),
+                        (f.img("baseline/baseline_confusion_matrix_val.png"), "Confusion matrix (val)"),
+                        (f.img("baseline/baseline_val_errors.png"), "Validation errors"),
+                    ), columns=3, height=420, object_fit="contain", label="Baseline plots")
+
+                with gr.Tab("CNN optimization"):
+                    gr.Markdown(
+                        "## Milestone 2 · CNN optimization (Member 3)\n"
+                        "**Round 1** (`cnn_optimized.ipynb`): EarlyStopping (restore best weights) + "
+                        "ModelCheckpoint for every run, then dropout, L2, data augmentation and a smaller "
+                        "GlobalAveragePooling head. Selected on validation accuracy, then validation loss → **opt_D**.")
+                    opt = f.csv("experiments_val.csv", base=f.assets / "cnn_opt")
+                    gr.Dataframe(round_df(opt), label="Round 1 · validation results", interactive=False) \
+                        if opt is not None else gr.Markdown(missing("assets/cnn_opt/experiments_val.csv"))
+                    gr.Gallery(gallery(
+                        (f.img("opt_curves.png", f.assets / "cnn_opt"), "Round 1 curves (dashed = best epoch)"),
+                        (f.img("opt_D_test_confusion_matrix.png", f.assets / "cnn_opt"), "opt_D test confusion matrix (acc 0.909)"),
+                        (f.img("opt_D_test_errors.png", f.assets / "cnn_opt"), "opt_D test errors"),
+                    ), columns=3, height=380, object_fit="contain", label="Round 1 plots")
+                    gr.Markdown(
+                        "**Round 2** (`cnn_optimized_extra.ipynb`): starting from opt_D, change one thing at a "
+                        "time: learning rate, batch size, ReduceLROnPlateau, SpatialDropout2D. "
+                        "**D_bs8 (batch size 8) won on validation** (val acc 0.879, lowest val loss 0.399) and is "
+                        "the **final CNN** used in this demo. On the test set it scored **0.848** (F1 0.839), "
+                        "lower than opt_D's 0.909. The opt_D rerun itself only reached val 0.788, so part of "
+                        "the gap is run-to-run variance on a very small dataset (1 test image ≈ 3%).")
+                    ex = f.csv("optimized_extra/experiments_extra_val.csv")
+                    if ex is not None:
+                        ex = ex.drop(columns=[c for c in ("val_acc_epoch_jump",) if c in ex.columns])
+                        gr.Dataframe(round_df(ex), label="Round 2 · validation results", interactive=False, wrap=True)
+                    tm = f.csv("optimized_extra/test_metrics_extra.csv")
+                    if tm is not None:
+                        gr.Dataframe(round_df(tm), label="FINAL CNN · test set (33 images)", interactive=False)
+                    gr.Gallery(gallery(
+                        (f.img("optimized_extra/curves_extra.png"), "Round 2 curves"),
+                        (f.img("optimized_extra/confusion_matrix_test_extra.png"), "D_bs8 test confusion matrix"),
+                        (f.img("test_errors_D_bs8.jpg", f.assets / "cnn_final"), "D_bs8 test errors (1 FP, 4 FN)"),
+                        (f.img("optimized_extra/plateau_lr.png"), "ReduceLROnPlateau learning rate"),
+                    ), columns=4, height=380, object_fit="contain", label="Round 2 plots")
+
+                with gr.Tab("YOLO"):
+                    gr.Markdown(
+                        "## Milestone 3 · YOLO object detection (Member 4)\n"
+                        "Pretrained **YOLO11n** (COCO weights, 2.6M params, the smallest YOLO11) fine-tuned on our "
+                        "1-class `data.yaml`. 100 epochs max, patience 30, AdamW lr 0.001 + cosine schedule, "
+                        "batch 16, seed 42. Three runs compared on **validation** mAP50-95: "
+                        "A_640 (image size 640), B_320 (size 320), C_640_rotaug (extra rotation + brightness). "
+                        "**A_640 selected**, then tested once on the 33 test images.")
+                    with gr.Row():
+                        ev = f.csv("yolo/experiments_val.csv")
+                        if ev is not None:
+                            gr.Dataframe(ev, label="Runs · validation", interactive=False)
+                        ytm = f.csv("yolo/test_metrics.csv")
+                        if ytm is not None:
+                            ytm = ytm[[c for c in ("model", "imgsz", "test_images", "test_boxes", "precision",
+                                                   "recall", "mAP50", "mAP50_95") if c in ytm.columns]]
+                            gr.Dataframe(ytm, label="A_640 · test set", interactive=False)
+                    gr.Gallery(gallery(
+                        (f.img("yolo/yolo_training_curves.png"), "Training curves (3 runs)"),
+                        (f.img("yolo/test_eval/BoxPR_curve.png"), "Precision-recall curve (test)"),
+                        (f.img("yolo/test_eval/confusion_matrix.png"), "Confusion matrix (test)"),
+                    ), columns=3, height=380, object_fit="contain", label="YOLO plots")
+                    gr.Markdown("### Successful and failed detections (test set)")
+                    gr.Gallery(gallery(
+                        (f.img("yolo/examples_correct.png"), "Correct detections"),
+                        (f.img("yolo/examples_false.png"), "False positives: mortar bowl, navy laptop, silver laptop"),
+                    ), columns=2, height=420, object_fit="contain", show_label=False)
+                    per = f.csv("yolo/test_per_image.csv")
+                    if per is not None:
+                        gr.Dataframe(per[per["result"] != "correct"], interactive=False,
+                                     label="Test images YOLO got wrong (all 3 are false alarms, no missed mug)")
+
+                with gr.Tab("CNN vs YOLO"):
+                    gr.Markdown(
+                        "## CNN vs YOLO on the same 33 test images\n"
+                        "To compare fairly, YOLO is turned into a yes/no answer: **'present' if it draws any box** "
+                        "(confidence ≥ 0.25).")
+                    cmp = cnn_vs_yolo(f)
+                    gr.Dataframe(cmp, interactive=False) if cmp is not None else gr.Markdown(
+                        missing("optimized_extra/test_metrics_extra.csv", "yolo/cnn_vs_yolo_test.csv"))
+                    gr.Markdown(
+                        "- **YOLO 0.909 vs final CNN 0.848.** YOLO never missed the mug (recall 1.0); the CNN "
+                        "missed 4 (face turned away, far away, clutter).\n"
+                        "- **Shared weakness:** the navy laptop fooled both. YOLO also drew weak boxes on a black "
+                        "speckled mortar bowl and a silver laptop. Dark, rounded or shiny objects are the hard negatives.\n"
+                        "- **YOLO also says *where*** the mug is, the CNN only says *if*.\n"
+                        "- **Limitations:** 220 images, 33 test images (1 image ≈ 3%), photos from a few homes, "
+                        "one object. Results would need a bigger, more varied test set to be trusted.")
+
+                extra = other_results(f.extra)
+                if extra:
+                    with gr.Tab("Other files"):
+                        gr.Gallery(extra, columns=3, height=520, object_fit="contain",
+                                   label=f"Extra plots in {f.extra.name}/")
+
+        # ------------------------------------------------------------ Predict
+        with gr.Tab("3 · Try it"):
+            gr.Markdown("Upload a photo or click a test example below. "
+                        "Left: the **CNN** (final model D_bs8). Right: **YOLO11n** (A_640) with boxes.")
+            with gr.Row():
+                with gr.Column(scale=1):
+                    inp = gr.Image(type="pil", label="Photo", sources=["upload", "clipboard", "webcam"], height=360)
+                    note = gr.Textbox(label="About this example", interactive=False, lines=2)
+                    conf = gr.Slider(0.05, 0.95, value=yolo.default_conf, step=0.05,
+                                     label="YOLO confidence threshold")
+                    btn = gr.Button("Predict", variant="primary")
+                with gr.Column(scale=1):
+                    gr.Markdown("#### CNN · is the mug in the photo?")
+                    cnn_out = gr.Markdown(elem_classes="verdict-box")
+                    probs = gr.Label(label="CNN probabilities", num_top_classes=2)
+                with gr.Column(scale=1):
+                    gr.Markdown("#### YOLO · where is the mug?")
+                    yolo_out = gr.Markdown(elem_classes="verdict-box")
+                    boxed = gr.Image(type="pil", label="YOLO detections", height=360)
+                    boxes = gr.Dataframe(label="Boxes (pixels)", interactive=False)
+            outs = [cnn_out, probs, yolo_out, boxed, boxes]
+            if examples:
+                gr.Examples(examples, inputs=[inp, note], outputs=outs,
+                            fn=lambda img, _n, c=yolo.default_conf: predict(img, c),
+                            run_on_click=True, cache_examples=False, examples_per_page=12,
+                            label="Test-set examples (never seen in training). Hard cases included on purpose.")
+            btn.click(predict, [inp, conf], outs)
+            inp.upload(predict, [inp, conf], outs)
+            conf.release(predict, [inp, conf], outs)
+
+        # ------------------------------------------------------------ Webcam
+        with gr.Tab("4 · Live webcam"):
             if not yolo.ready:
                 gr.Markdown("🔴 YOLO model not loaded, so the webcam shows the raw camera only.")
-            gr.Markdown("Allow camera access in the browser, then press record. Lower the size in "
-                        "config.yaml (`yolo.image_size`) if it is slow.")
+            gr.Markdown("Live YOLO boxes on the laptop camera. Allow camera access in the browser, then press "
+                        "record. Lower `yolo.image_size` in config.yaml (e.g. 320) if it is slow.")
             with gr.Row():
                 cam = gr.Image(sources=["webcam"], streaming=True, type="numpy", label="Camera")
                 cam_out = gr.Image(label="Live detections")
             cam_conf = gr.Slider(0.05, 0.95, value=yolo.default_conf, step=0.05, label="YOLO confidence threshold")
             cam.stream(webcam_frame, [cam, cam_conf], cam_out, stream_every=0.2, concurrency_limit=1)
-
-        with gr.Tab("Results"):
-            refresh = gr.Button("Reload results folder")
-            note = gr.Markdown()
-            with gr.Row():
-                cnn_plot = gr.Plot(label="CNN curves")
-                yolo_plot = gr.Plot(label="YOLO curves")
-            table = gr.Dataframe(label="CNN vs YOLO (results/metrics.csv)", interactive=False)
-            gallery = gr.Gallery(label="Plots and confusion matrices", columns=3, height=520, object_fit="contain")
-            outs = [note, cnn_plot, yolo_plot, table, gallery]
-            refresh.click(load_results, None, outs)
-            demo.load(load_results, None, outs)
 
     return demo
 
@@ -408,12 +664,17 @@ def main():
     ap = argparse.ArgumentParser(description="Cat-mug Gradio demo")
     ap.add_argument("--config", default=str(HERE / "config.yaml"))
     ap.add_argument("--share", action="store_true", help="make a temporary public link")
+    ap.add_argument("--no-browser", action="store_true", help="do not open a browser tab")
     args = ap.parse_args()
     cfg = load_config(Path(args.config))
     a = cfg["app"]
     demo = build_app(cfg)
-    demo.launch(server_name=a["host"], server_port=int(a["port"]),
-                share=bool(a["share"]) or args.share, inbrowser=True)
+    kw = dict(server_name=a["host"], server_port=int(a["port"]),
+              share=bool(a["share"]) or args.share, inbrowser=not args.no_browser)
+    try:
+        demo.launch(css=CSS, **kw)       # Gradio 6
+    except TypeError:
+        demo.launch(**kw)                # Gradio 5 (no css argument in launch)
 
 
 if __name__ == "__main__":

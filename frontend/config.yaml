@@ -2,7 +2,7 @@
 # Paths are relative to this file's folder (or use full Windows paths like C:/Users/you/...).
 
 cnn:
-  model_path: models/cnn.keras      # Keras classifier (Target_Absent=0, Target_Present=1)
+  model_path: models/cnn.keras      # FINAL CNN = D_bs8 (cnn_optimized_extra.ipynb). Keras classifier (Target_Absent=0, Target_Present=1)
   image_size: [224, 224]            # [height, width] the CNN was trained on
   # How pixels are scaled before the CNN sees them:
   #   auto  -> if the model has a Rescaling layer, send raw 0-255 pixels; otherwise divide by 255
@@ -13,13 +13,21 @@ cnn:
   class_names: [Target_Absent, Target_Present]
 
 yolo:
-  model_path: models/yolo_best.pt   # Ultralytics weights (runs/detect/train/weights/best.pt)
+  model_path: models/yolo_best.pt   # FINAL YOLO = yolo11n run A_640 (yolo11n.ipynb), trained at 640
   conf: 0.25                        # default confidence slider value
   iou: 0.45
   image_size: 640
 
+# Where the result files are (relative to this folder). All of them are already in the repo.
+paths:
+  outputs: ../notebooks/outputs     # CSVs and plots saved by the notebooks
+  assets: assets                    # made by prepare_demo_assets.py (photo grid, opt_D plots, D_bs8 errors)
+  examples: examples                # one-click test photos for the "Try it" tab (+ examples.csv notes)
+  split_csv: ../pipeline/split_list_FINAL.csv
+  data_yaml: ../notebooks/outputs/yolo/data.yaml
+
 results:
-  folder: results                   # PNGs, metrics.csv, cnn_history.csv, yolo_results.csv go here
+  folder: results                   # optional: any extra PNGs dropped here appear under Results > Other files
 
 app:
   title: Cat-Mug Detector

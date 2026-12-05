@@ -1,0 +1,10 @@
+file,truth,note
+m2_s05_pos_027.jpg,Target_Present,Easy: the cat mug in plain view. Both models get it right.
+m2_s05_neg_016.jpg,Target_Absent,Easy negative: no mug. Both models get it right.
+m1_s06_pos_023.jpg,Target_Present,"Hard: the cat face is turned away. Test run: CNN missed it (p=0.29), YOLO found it."
+m3_s05_pos_008.jpg,Target_Present,"Hard: cluttered fridge door. Test run: CNN missed it (p=0.45), YOLO found it."
+m3_s08_pos_012.jpg,Target_Present,"Hard: small mug far away on the floor. Test run: CNN missed it (p=0.40), YOLO found it."
+m3_s16_pos_023.jpg,Target_Present,"Hard: mug sideways against wall tiles. Test run: both right, but the YOLO box is loose (IoU 0.74)."
+m4_s02_neg_004.jpg,Target_Absent,"False alarm: navy laptop, no mug. Test run: both models said 'mug' (CNN p=0.79, YOLO 0.81)."
+m1_s08_neg_023.jpg,Target_Absent,"False alarm: black speckled mortar bowl. Test run: YOLO drew a weak box (0.43). The CNN is right on the line (p about 0.50), so it can tip either way."
+m4_s02_neg_003.jpg,Target_Absent,"False alarm: silver laptop. Test run: YOLO drew a weak box (0.40), CNN was right."

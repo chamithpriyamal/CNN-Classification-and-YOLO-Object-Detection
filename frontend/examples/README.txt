@@ -1,2 +1,3 @@
-Optional: put a few demo photos (.jpg/.png) here. They show up as clickable examples
-under the upload box on the Predict tab. Use test-set photos so the demo is fair.
+One-click test photos for the "3 · Try it" tab. examples.csv holds the note shown for each photo.
+All are from the TEST split (never seen in training). Rebuild with: python prepare_demo_assets.py
+Any other .jpg/.png you drop here is shown too.
