@@ -1,0 +1,10 @@
+seed,42
+image_size,"(224, 224)"
+max_epochs,60
+patience,10
+selected,D_bs8
+beats_opt_D,True
+python,3.13.16
+tensorflow,2.21.0
+keras,3.13.2
+devices,"['CPU', 'GPU']"

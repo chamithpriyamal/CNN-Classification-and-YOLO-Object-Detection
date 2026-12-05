@@ -1,0 +1,13 @@
+selected_run,A_640
+imgsz,640
+weights,yolo11n.pt (COCO-pretrained)
+epochs_max,100
+patience,30
+optimizer,AdamW
+lr0,0.001
+batch,16
+seed,42
+device,0
+python,3.13.16
+torch,2.14.1+cu130
+ultralytics,8.4.227

@@ -1,0 +1,3 @@
+model,accuracy,precision,recall,f1,TN,FP,FN,TP
+CNN opt_D (image-level),0.909,0.889,0.941,0.914,14,2,1,16
+"YOLO11n A_640 (any box, conf≥0.25)",0.909,0.85,1.0,0.919,13,3,0,17

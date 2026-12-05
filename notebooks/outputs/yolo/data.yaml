@@ -1,0 +1,6 @@
+path: /content/mug_dataset_FINAL/Dataset
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: cat_mug

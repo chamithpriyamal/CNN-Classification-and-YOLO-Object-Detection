@@ -4,7 +4,8 @@
 |---|---|---|
 | `cnn_baseline.ipynb` | Member 2 (Amit) | done: baseline CNN, curves, diagnosis |
 | `cnn_optimized.ipynb` | Member 3 (Shahana) | updated optimization run; prior metrics remain in `outputs/optimized/`, revised metrics and test-set caveat in `outputs/optimized_revision/` |
-| `yolo11n.ipynb` | Member 4 (Umesha) | to do |
+| `cnn_optimized_extra.ipynb` | Member 3 (Shahana) | done: follow-up experiments (LR, batch size, ReduceLROnPlateau, SpatialDropout2D) on Colab; **final CNN = `D_bs8`** (test acc 0.848, F1 0.839); outputs in `outputs/optimized_extra/` |
+| `yolo11n.ipynb` | Member 4 (Umesha) | done: YOLO11n fine-tuning (3 runs, selected on val), test metrics, example detections, CNN comparison; outputs in `outputs/yolo/` |
 
 ## cnn_baseline.ipynb (Milestone 2, steps 6–8)
 

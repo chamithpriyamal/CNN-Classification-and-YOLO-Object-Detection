@@ -1,0 +1,2 @@
+model,accuracy,precision,recall,f1,TN,FP,FN,TP
+D_bs8,0.848,0.929,0.765,0.839,15,1,4,13
