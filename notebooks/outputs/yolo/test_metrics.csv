@@ -1,0 +1,2 @@
+model,imgsz,test_images,test_boxes,precision,recall,mAP50,mAP50_95,conf,nms_iou
+YOLO11n A_640,640,33,17,0.943,1.0,1.0,0.876,0.001,0.7

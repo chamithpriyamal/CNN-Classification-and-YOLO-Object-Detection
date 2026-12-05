@@ -64,7 +64,9 @@ Classification/           CNN dataset (generated)
 notebooks/
   cnn_baseline.ipynb      Member 2
   cnn_optimized.ipynb     Member 3
-  yolo11n.ipynb           Member 4
+  yolo11n.ipynb           Member 4 (runs on Google Colab or locally)
+  outputs/yolo/           YOLO metrics, curves, test examples (correct / missed / false)
+predict.py                YOLO inference: image or folder -> boxes + confidences
 frontend/                 Gradio demo app
   app.py, config.yaml, requirements.txt
   models/                 cnn.keras, yolo_best.pt
@@ -96,13 +98,14 @@ Load each split with `tf.keras.utils.image_dataset_from_directory("Classificatio
 
 ### 3. Fine-tune YOLO11n
 
+Open `notebooks/yolo11n.ipynb`, ideally in Google Colab with a free T4 GPU (about 15 minutes; the first cell explains how to upload `mug_dataset_FINAL.zip`). It checks the dataset, trains three runs (640, 320, 640 + rotation augmentation; AdamW lr0 0.001, up to 100 epochs, EarlyStopping patience 30, batch 16, seed 42), selects the best on validation, evaluates it once on the test set at the training image size and saves everything to `notebooks/outputs/yolo/`. Our own split is used as is; no tool re-splits the data.
+
+Inference with the trained weights:
+
 ```powershell
 pip install ultralytics
-yolo detect train model=yolo11n.pt data=Dataset/data.yaml epochs=<n> imgsz=640 seed=42
-yolo detect val model=runs/detect/train/weights/best.pt data=Dataset/data.yaml split=test
+python predict.py path\to\photo_or_folder --weights frontend/models/yolo_best.pt --imgsz 640
 ```
-
-Our own split is used as is; no tool re-splits the data.
 
 ### 4. Run the demo app
 
@@ -118,26 +121,37 @@ Copy the trained models to `frontend/models/cnn.keras` and `frontend/models/yolo
 
 ## Results
 
-Validation results are used for model selection; test results are reported separately. For the submitted `opt_D` run, earlier test errors informed the later stronger augmentation, so its test score may be optimistic.
+Validation results are used for model selection; test results are reported separately. For `opt_D`, earlier test errors informed the later stronger augmentation, so its test score may be optimistic. The **final CNN is `D_bs8`**, chosen on validation in the follow-up experiments (`notebooks/cnn_optimized_extra.ipynb`).
 
 **CNN (test set)**
 
-| Model (submitted run) | Val accuracy | Test accuracy | Precision | Recall | F1 |
-|---|---:|---:|---:|---:|---:|
-| Baseline reference | 0.818 | 0.788 | 0.857 | 0.706 | 0.774 |
-| Optimized (`opt_D`) | 0.879 | 0.909 | 0.889 | 0.941 | 0.914 |
+| Model | Val accuracy | Val loss | Test accuracy | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline reference (20 epochs, `cnn_optimized.ipynb`) | 0.818 | 2.56 | 0.788 | 0.857 | 0.706 | 0.774 |
+| Optimized `opt_D` (earlier model, PC/CPU) | 0.879 | 0.479 | 0.909 | 0.889 | 0.941 | 0.914 |
+| **Final: `D_bs8`** (opt_D + batch size 8, Colab/GPU) | 0.879 | 0.399 | **0.848** | 0.929 | 0.765 | 0.839 |
 
-Both test results use 33 images (16 absent, 17 present). `opt_D` has 14 true negatives, 16 true positives, 2 false positives and 1 false negative. Its notebook and saved metric files are in `notebooks/cnn_optimized.ipynb` and `notebooks/outputs/optimized_revision/`. The optimized result differs from the earlier result already recorded in `notebooks/outputs/optimized/`; keep the two runs distinct. The submitted model archive is not included in Git. It was confirmed to load locally with TensorFlow 2.21.0 and Keras 3.15.1; the notebook output records Keras 3.13.0.
+**Follow-up experiments** (`notebooks/cnn_optimized_extra.ipynb`, one change at a time from opt_D, all re-run on Colab, selection on validation): learning rate 1e-3 / 1e-4, batch size 8 / 32, ReduceLROnPlateau, and SpatialDropout2D(0.1) + Dropout 0.3. Four runs tied at 0.879 val accuracy, and `D_bs8` had the lowest val loss. The opt_D re-run on Colab reached only 0.788 val, so results on this small dataset vary by a few images between machines; `D_bs8` scoring 2 test images below opt_D is within that noise. `D_bs8` has 15 TN, 13 TP, 1 FP (a dark laptop with a light logo) and 4 FN (p 0.29 to 0.45, just under 0.5). The test set was used for four validation-selected models in total (an earlier run, opt_B, opt_D, D_bs8); the report states this. Outputs are in `notebooks/outputs/optimized_extra/`.
+
+All test results use 33 images (16 absent, 17 present). `opt_D` has 14 true negatives, 16 true positives, 2 false positives and 1 false negative. Its notebook and saved metric files are in `notebooks/cnn_optimized.ipynb` and `notebooks/outputs/optimized_revision/`. The optimized result differs from the earlier result already recorded in `notebooks/outputs/optimized/`; keep the two runs distinct. The submitted model archive is not included in Git. It was confirmed to load locally with TensorFlow 2.21.0 and Keras 3.15.1; the notebook output records Keras 3.13.0.
 
 **YOLO11n (test set)**
 
 | Model | Precision | Recall | mAP@0.5 | mAP@0.5:0.95 |
 |---|---:|---:|---:|---:|
-| YOLO11n fine-tuned | _tbd_ | _tbd_ | _tbd_ | _tbd_ |
+| YOLO11n fine-tuned (`A_640`, selected on val) | 0.943 | 1.000 | 1.000 | 0.876 |
 
-Evaluation settings: conf = _tbd_, IoU = _tbd_. Training curves, the confusion matrix and example predictions (correct, missed and false detections) go in `frontend/results/` and the report.
+Selected on validation mAP@0.5:0.95 (A_640 0.842, B_320 0.836, C_640_rotaug 0.800). Evaluation settings: Ultralytics `val` defaults, conf = 0.001, NMS IoU = 0.7, image size 640; a box counts only with the right class **and** IoU ≥ 0.5. With only 17 test boxes, mAP@0.5 = 1.00 is a ceiling on a small test set. At conf ≥ 0.25 all 17 mugs are found and 3 negatives get a false box (a speckled mortar bowl and a dark laptop, the same two images the CNN gets wrong, plus a small box at an image edge). Curves, the test confusion matrix and the example images are in `notebooks/outputs/yolo/`; the weights `yolo_best.pt` are not in Git.
 
-**Environment:** Python _tbd_, TensorFlow/Keras _tbd_, Ultralytics _tbd_, device _tbd_.
+**CNN vs YOLO on the same 33 test images** (YOLO counted as "present" if it draws a box with conf ≥ 0.25):
+
+| Model | Accuracy | Precision | Recall | F1 | FP | FN |
+|---|---:|---:|---:|---:|---:|---:|
+| CNN `D_bs8` (final) | 0.848 | 0.929 | 0.765 | 0.839 | 1 | 4 |
+| CNN `opt_D` (earlier) | 0.909 | 0.889 | 0.941 | 0.914 | 2 | 1 |
+| YOLO11n `A_640` | 0.909 | 0.850 | 1.000 | 0.919 | 3 | 0 |
+
+**Environment:** CNN baseline: Python 3.12.7, TensorFlow 2.21.0, Keras 3.15.1, CPU (macOS). CNN optimization (`opt_D`): Python 3.11.0, TensorFlow 2.20.0, Keras 3.13.0, CPU (Windows). CNN follow-up (`D_bs8`): Python 3.13.16, TensorFlow 2.21.0, Keras 3.13.2, Google Colab T4 GPU. YOLO: Python 3.13.16, PyTorch 2.14.1, Ultralytics 8.4.227, Google Colab Tesla T4 GPU.
 
 ## Ethics and data use
 
