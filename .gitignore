@@ -11,3 +11,9 @@ combined/
 runs/
 .venv/
 __pycache__/
+
+# Keep the frozen dataset metadata; ignore generated image/label files.
+!pipeline/combined/
+pipeline/combined/*
+!pipeline/combined/manifest.csv
+!pipeline/combined/check_report.txt

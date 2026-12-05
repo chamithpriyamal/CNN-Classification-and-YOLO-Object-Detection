@@ -1,0 +1,2 @@
+selected_experiment,accuracy,precision,recall,f1,threshold,test_images
+augmentation_dropout02,0.696969696969697,0.7692307692307693,0.5882352941176471,0.6666666666666666,0.5,33

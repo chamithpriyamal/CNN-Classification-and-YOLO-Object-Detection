@@ -1,47 +1,38 @@
-# Cat-mug dataset pipeline (Member 1)
+# Cat-mug dataset pipeline
 
-Combines every member's zip into one consistently named dataset, checks it, and makes the
-session-based 70/15/15 split for YOLO (`Dataset/` + `data.yaml`) and the CNN (`Classification/`).
-Original zips are never modified.
+This folder records the pipeline and frozen 220-image dataset split used for the submitted CNN optimization run. Images and labels are not stored in Git.
 
-## Setup (Windows)
-Put this `pipeline` folder next to the member zips, then in a terminal opened in `pipeline`:
-```
+## Frozen dataset snapshot
+
+- 220 images: 114 positive and 106 negative
+- Four contributors, with source archives listed in `members.csv`
+- Train: 154 (80 positive, 74 negative)
+- Validation: 33 (17 positive, 16 negative)
+- Test: 33 (17 positive, 16 negative)
+- Split assignments: `split_list_FINAL.csv`
+- Image metadata and checksums: `combined/manifest.csv`
+- Recorded dataset check: `combined/check_report.txt` (0 errors, 0 warnings)
+
+Every photo session is assigned to one split. The frozen split list is the authority; do not make a new final split for these results.
+
+## Rebuild the dataset folders
+
+The original source archives are not in Git. Place the exact archives named in `members.csv` at the paths listed there, relative to this `pipeline` folder. Then run from this directory:
+
+```powershell
 py -m pip install pillow numpy
+py combine.py
+py check.py
+py split.py --final --rebuild
 ```
 
-## Files you edit
-| File | What it holds |
-|---|---|
-| `members.csv` | member id, name, zip (or folder with `pos/` and `neg/`). Umesha's row is commented out with `#`. |
-| `sessions.csv` | session (scene) number for every original image. **Each member: check your own rows.** |
-| `label_fixes.csv` | agreed label corrections (now: remove the mirror-reflection box in Shahana's M2_pos_012). |
+This recreates `combined/images/`, `combined/labels/`, `Dataset/` and `Classification/` from the source archives and frozen split list. The generated images and folders are ignored by Git. If a source archive is missing or has changed, the frozen split may not match; do not use `--final --force` to make a replacement split without team agreement.
 
-Member ids: **m1 Chamith, m2 Amit, m3 Shahana, m4 Umesha.** (The old zip prefixes differ; `combined/manifest.csv` maps new names to originals.)
+`Dataset/data.yaml` contains a local path. If you move the generated folder, update its `path:` value before training YOLO.
 
-## Run
-```
-py combine.py      # -> combined/images, combined/labels, combined/manifest.csv
-py check.py        # -> combined/check_report.txt, combined/contact_sheets/  (exit 1 on errors)
-py split.py        # -> TEMPORARY split: Dataset_TEMP/, Classification_TEMP/, split_list_TEMP.csv
-```
-New file names: `m2_s04_pos_012.jpg` = member 2, session 4, positive, number 12 (labels have the same name with `.txt`; negatives have an empty `.txt`).
+## Labels and classes
 
-## Adding Umesha's images
-1. Put `umesha_clean.zip` (folders `pos/` and `neg/`, YOLO .txt next to each positive) next to the other zips.
-2. Remove the `#` in front of the m4 line in `members.csv`.
-3. Add `m4,<original file name without extension>,<session>` rows to `sessions.csv` (combine.py lists any image it can't find a session for).
-4. Run `py combine.py` and `py check.py`, fix anything reported.
-
-## Final split (only once ALL images are in)
-```
-py split.py --final
-```
-Writes `Dataset/`, `Classification/` and `split_list_FINAL.csv`. After that the split is **frozen**: running it again is refused.
-To recreate the folders from the frozen list on another computer: `py split.py --final --rebuild`.
-
-## Notes
-- A "session" here is a scene (same place, same time). All images of a session go to the same split, so near-identical photos don't leak into val/test.
-- `split.py` tries 20,000 session assignments (seed 42) and keeps the one closest to 70/15/15 for positives and negatives separately, with val and test each drawing on at least two members.
-- `data.yaml` gets the absolute path of `Dataset/` on the computer where you run `split.py`. If you move the folder, edit `path:`.
-- CNN labels: Keras sorts folders alphabetically, so `Target_Absent = 0`, `Target_Present = 1`.
+- YOLO class `0` is `cat_mug`; negative images have empty label files.
+- CNN classes sort alphabetically: `Target_Absent = 0`, `Target_Present = 1`.
+- `sessions.csv` maps original filenames to photo sessions.
+- `label_fixes.csv` records the agreed correction for a reflected mug annotation.

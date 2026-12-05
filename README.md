@@ -5,7 +5,7 @@ Deep Learning Final Project 2026, Turku University of Applied Sciences.
 
 The project collects and annotates its own image dataset, trains a custom CNN from scratch to decide whether the cat mug is in a photo, and fine-tunes a pretrained YOLO11n detector to draw a box around it. Both models use exactly the same train/validation/test images. A small Gradio app demos both models side by side.
 
-> **Status:** dataset combined for 3 of 4 members (160 images) with a temporary split for testing code. The final split is made once all images are in, then frozen. Results below are placeholders.
+> **Status:** The 220-image run is now represented by the frozen manifest and split list in `pipeline/`. Image and label files are not stored in Git; see `pipeline/README.md` for how to rebuild them from the source archives. The recorded dataset check reports 0 errors and 0 warnings.
 
 ## Target definition
 
@@ -39,9 +39,9 @@ Report, presentation and the CNN vs YOLO comparison are shared by everyone. Indi
 
 | Split | Positive | Negative | Total |
 |---|---:|---:|---:|
-| Train | _tbd_ | _tbd_ | _tbd_ |
-| Val | _tbd_ | _tbd_ | _tbd_ |
-| Test | _tbd_ | _tbd_ | _tbd_ |
+| Train | 80 | 74 | 154 |
+| Val | 17 | 16 | 33 |
+| Test | 17 | 16 | 33 |
 
 _Counts come from `split_list_FINAL.csv` once the final split is made._
 
@@ -118,14 +118,16 @@ Copy the trained models to `frontend/models/cnn.keras` and `frontend/models/yolo
 
 ## Results
 
-Validation results are used for model selection; test results are reported once, separately.
+Validation results are used for model selection; test results are reported separately. For the submitted `opt_D` run, earlier test errors informed the later stronger augmentation, so its test score may be optimistic.
 
 **CNN (test set)**
 
-| Model | Val accuracy | Test accuracy | Precision | Recall | F1 |
+| Model (submitted run) | Val accuracy | Test accuracy | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|
-| Baseline | _tbd_ | _tbd_ | _tbd_ | _tbd_ | _tbd_ |
-| Optimized | _tbd_ | _tbd_ | _tbd_ | _tbd_ | _tbd_ |
+| Baseline reference | 0.818 | 0.788 | 0.857 | 0.706 | 0.774 |
+| Optimized (`opt_D`) | 0.879 | 0.909 | 0.889 | 0.941 | 0.914 |
+
+Both test results use 33 images (16 absent, 17 present). `opt_D` has 14 true negatives, 16 true positives, 2 false positives and 1 false negative. Its notebook and saved metric files are in `notebooks/cnn_optimized.ipynb` and `notebooks/outputs/optimized_revision/`. The optimized result differs from the earlier result already recorded in `notebooks/outputs/optimized/`; keep the two runs distinct. The submitted model archive is not included in Git. It was confirmed to load locally with TensorFlow 2.21.0 and Keras 3.15.1; the notebook output records Keras 3.13.0.
 
 **YOLO11n (test set)**
 

@@ -9,8 +9,11 @@ Writes (combined/ is rebuilt from scratch every run; source zips are never chang
   combined/labels/m1_s03_pos_007.txt   (empty file for negatives)
   combined/manifest.csv                (new name <-> original name, member, session, boxes, size, md5)
 
-Usage:  py combine.py        (Windows)   |   python3 combine.py
+Usage:  py combine.py                    (Windows)   |   python3 combine.py
+        py combine.py --max-side 1280    also shrink images whose longest side is over 1280 px
+                                         (labels are normalized, so they stay correct)
 """
+import argparse
 import hashlib
 import io
 import shutil
@@ -59,20 +62,26 @@ def iter_source(src: Path):
         yield cls, stem, img_ext, d[img_ext], (lab.decode("utf-8-sig") if lab is not None else None)
 
 
-def to_jpg_bytes(data, ext):
-    """Keep JPEG bytes as they are (no quality loss); convert other formats to JPEG."""
+def to_jpg_bytes(data, ext, max_side=0):
+    """Keep JPEG bytes as they are (no quality loss) unless the image needs rotating, converting or shrinking."""
     im = Image.open(io.BytesIO(data))
     im.load()
     orient = im.getexif().get(274, 1)
-    if ext in (".jpg", ".jpeg") and orient == 1:
+    too_big = max_side and max(im.size) > max_side
+    if ext in (".jpg", ".jpeg") and orient == 1 and not too_big:
         return data, im.size
     im = ImageOps.exif_transpose(im).convert("RGB")  # bake rotation in so boxes match pixels
+    if too_big:
+        im.thumbnail((max_side, max_side), Image.LANCZOS)  # keeps aspect ratio
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=95)
     return buf.getvalue(), im.size
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--max-side", type=int, default=0, help="shrink images larger than this (px, longest side); 0 = keep size")
+    args = ap.parse_args()
     members = read_csv(HERE / "members.csv")
     sessions = {(r["member_id"], r["original_stem"]): int(r["session"]) for r in read_csv(HERE / "sessions.csv")}
     fixes = {}
@@ -118,7 +127,7 @@ def main():
             lines = [l for l in lines if l is not None and l.strip()]
             label = "\n".join(lines) + ("\n" if lines else "")
 
-            jpg, (w, h) = to_jpg_bytes(data, ext)
+            jpg, (w, h) = to_jpg_bytes(data, ext, args.max_side)
             (OUT / "images" / f"{new}.jpg").write_bytes(jpg)
             (OUT / "labels" / f"{new}.txt").write_text(label, encoding="utf-8")
             try:
