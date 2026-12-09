@@ -141,7 +141,7 @@ All test results use 33 images (16 absent, 17 present). `opt_D` has 14 true nega
 |---|---:|---:|---:|---:|
 | YOLO11n fine-tuned (`A_640`, selected on val) | 0.943 | 1.000 | 1.000 | 0.876 |
 
-Selected on validation mAP@0.5:0.95 (A_640 0.842, B_320 0.836, C_640_rotaug 0.800). Evaluation settings: Ultralytics `val` defaults, conf = 0.001, NMS IoU = 0.7, image size 640; a box counts only with the right class **and** IoU ≥ 0.5. With only 17 test boxes, mAP@0.5 = 1.00 is a ceiling on a small test set. At conf ≥ 0.25 all 17 mugs are found and 3 negatives get a false box (a speckled mortar bowl and a dark laptop, the same two images the CNN gets wrong, plus a small box at an image edge). Curves, the test confusion matrix and the example images are in `notebooks/outputs/yolo/`; the weights `yolo_best.pt` are not in Git.
+Selected on validation mAP@0.5:0.95 (A_640 0.842, B_320 0.836, C_640_rotaug 0.800). Evaluation settings: Ultralytics `val` defaults, conf = 0.001, NMS IoU = 0.7, image size 640; a box counts only with the right class **and** IoU ≥ 0.5. With only 17 test boxes, mAP@0.5 = 1.00 is a ceiling on a small test set. At conf ≥ 0.25 all 17 mugs are found and 3 negatives get a false box (a speckled mortar bowl and a dark laptop, the same two images the CNN gets wrong, plus a small box at an image edge). Curves, the test confusion matrix and the example images are in `notebooks/outputs/yolo/`; the final weights are in `frontend/models/yolo_best.pt`.
 
 **CNN vs YOLO on the same 33 test images** (YOLO counted as "present" if it draws a box with conf ≥ 0.25):
 
