@@ -15,12 +15,14 @@ An image is **positive** if the black mug with the white cat face is visible, fu
 
 The teacher approved a team of 4 (the spec says 5). Everyone collected and annotated about 55 photos.
 
-| Member | Name | Responsibility |
-|---|---|---|
-| m1 | Chamith | Dataset management: combining, checks, session-based split, `data.yaml`, `Classification/` folders, final check of deliverables, report coordination |
-| m2 | Amit | CNN baseline: custom CNN from scratch, no regularization or augmentation, training curves |
-| m3 | Shahana | CNN optimization: bias/variance diagnosis, augmentation, dropout, L2, tuning, callbacks, final test evaluation |
-| m4 | Umesha | YOLO detection: fine-tune YOLO11n, test metrics, annotated predictions, inference code |
+| Member | Name | Photo prefix | Responsibility |
+|---|---|---|---|
+| Member 1 | Umesha | `m4_` | Dataset management: combining, checks, session-based split, `data.yaml`, `Classification/` folders, final check of deliverables, report coordination |
+| Member 2 | Amit | `m2_` | CNN baseline: custom CNN from scratch, no regularization or augmentation, training curves |
+| Member 3 | Shahana | `m3_` | CNN optimization: bias/variance diagnosis, augmentation, dropout, L2, tuning, callbacks, final test evaluation |
+| Member 4 | Chamith | `m1_` | YOLO detection: fine-tune YOLO11n, test metrics, annotated predictions, inference code |
+
+The photo prefixes (`m1_`–`m4_`) are fixed IDs for who took the photo. They were assigned before the member roles changed, so for Umesha and Chamith the prefix number differs from the member number.
 
 Report, presentation and the CNN vs YOLO comparison are shared by everyone. Individual contributions are documented in the final report.
 
@@ -35,7 +37,7 @@ Report, presentation and the CNN vs YOLO comparison are shared by everyone. Indi
 | CNN labels | `Target_Absent = 0`, `Target_Present = 1` (Keras sorts folders alphabetically) |
 | Split | 70 / 15 / 15 train / val / test, **by photo session**, positives and negatives balanced separately |
 
-**Leakage-aware split.** Photos taken in the same scene at the same time are near-duplicates. If they were split per image, almost identical photos would end up in both training and test. So every image belongs to a session (`m2_s04_pos_012.jpg` = member 2, session 4, positive, number 12), and whole sessions are assigned to one split. `split.py` tries 20,000 session assignments (seed 42), keeps the one closest to 70/15/15, and makes sure val and test each draw on at least two members. The split is made **before** any augmentation and the test set is only used once per model, at the end.
+**Leakage-aware split.** Photos taken in the same scene at the same time are near-duplicates. If they were split per image, almost identical photos would end up in both training and test. So every image belongs to a session (`m2_s04_pos_012.jpg` = photo prefix m2 (Amit's photos), session 4, positive, number 12), and whole sessions are assigned to one split. `split.py` tries 20,000 session assignments (seed 42), keeps the one closest to 70/15/15, and makes sure val and test each draw on at least two members. The split is made **before** any augmentation and the test set is only used once per model, at the end.
 
 | Split | Positive | Negative | Total |
 |---|---:|---:|---:|
@@ -160,6 +162,4 @@ Selected on validation mAP@0.5:0.95 (A_640 0.842, B_320 0.836, C_640_rotaug 0.80
 - The dataset is small (about 200 images from a few rooms), so the models will not generalize far beyond these scenes, and the reported scores should be read with that in mind.
 - The models detect one specific mug and are not meant for any use beyond this course project.
 
-## Acknowledgements
 
-Project specification by Golnaz Sahebi (Deep Learning 2026, TUAS). YOLO11 by [Ultralytics](https://docs.ultralytics.com/). Training workflow follows the course lectures and the Roboflow YOLO11 custom-dataset tutorial.

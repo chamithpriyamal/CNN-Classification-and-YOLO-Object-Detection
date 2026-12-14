@@ -57,24 +57,6 @@ Next time, just run `.\.venv\Scripts\Activate.ps1` and `python app.py`.
 
 To show it on another device for a moment, run `python app.py --share`. It prints a temporary public `gradio.live` link.
 
-## Presentation checklist
-
-1. Start the app 5 minutes before (`.\.venv\Scripts\Activate.ps1`, then `python app.py`).
-2. Open *Model status* and check both lines are green.
-3. Click through: **1 · Dataset** → **2 · Results** (baseline → optimization → YOLO → CNN vs YOLO) → **3 · Try it** (click an easy example, then the navy laptop and the mug with the face turned away) → **4 · Live webcam** with the real mug.
-4. Have the real cat mug and a dark non-mug object (a black cup, a laptop) ready for the webcam.
-
-## Changing models or files
-
-- Other model files: change `model_path` in `config.yaml`. Windows paths work with forward slashes, e.g. `C:/Users/you/project/best.pt`.
-- Result folders: the `paths:` block in `config.yaml` points to `../notebooks/outputs`, `../pipeline/split_list_FINAL.csv` and `assets/`.
-- If `examples/` or `assets/` are missing, run `python prepare_demo_assets.py` in the `frontend` folder. It needs `mug_dataset_FINAL.zip` in the repo root.
-- CNN settings in `config.yaml`: `image_size` must match training (`[224, 224]`); `rescale: auto` detects the `Rescaling(1/255)` layer; `threshold: 0.5`; labels `Target_Absent = 0`, `Target_Present = 1`.
-
-### Why the app removes the augmentation layers from the CNN
-
-The optimized CNNs have the augmentation layers (RandomFlip, RandomRotation, RandomZoom, ...) inside the model. The `.keras` file saves them with `training=True`. Keras 3.13 (used in Colab) ignores that at prediction time, but newer Keras (3.15+, which `pip install` gives you now) keeps augmenting, so the same photo gets a different answer every time. The app rebuilds the CNN without those layers when it loads. With that, it gives the same results as the notebook (test accuracy 0.848, the same 5 errors). The *Model status* line says how many layers it switched off.
-
 ## Troubleshooting
 
 - **App closes with `LLVM ERROR: ... registered more than once`:** this is a clash between PyTorch and TensorFlow. `app.py` already loads PyTorch first to avoid it. If you edit the code, keep `import torch` above any TensorFlow/Keras import.

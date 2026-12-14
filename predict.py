@@ -1,4 +1,4 @@
-"""Cat-mug detector: run the fine-tuned YOLO11n on images (Member 4, Umesha; Deep Learning Final Project 2026).
+"""Cat-mug detector: run the fine-tuned YOLO11n on images (Member 4, Chamith; Deep Learning Final Project 2026).
 
 Training and evaluation are in notebooks/yolo11n.ipynb. The weights (yolo_best.pt) are not in git.
 

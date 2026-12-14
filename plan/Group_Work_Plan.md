@@ -4,6 +4,7 @@
 *Project:* CNN Classification and YOLO Object Detection  
 *Target object:* One specific mug: the **black mug with a white cat face** (the same physical design for all four members)  
 *Group size:* 4 members (approved by the teacher)  
+*Members (since 2026-12-08):* Member 1 Umesha, Member 2 Amit, Member 3 Shahana, Member 4 Chamith  
 *Total dataset:* at least 200 unique images (about 100 positive, 100 negative)
 
 **Target definition:** An image is *positive* if the black mug with the white cat face is visible, fully or partly. Every other mug, including other black mugs and mugs with other prints, is *not* the target. An image with only such mugs is a negative.
@@ -40,7 +41,7 @@ Each member is responsible for collecting and annotating their own images. Colle
 - Negative images get an **empty .txt label file** with the same name as the image.
 - Check annotations visually before submitting them.
 
-*Naming:* prefix every file with the member and a session number, for example `m1_s02_pos_014.jpg`. The session number is needed for the leakage-aware split in section 2.
+*Naming:* prefix every file with the member and a session number, for example `m1_s02_pos_014.jpg`. The prefixes are fixed photo IDs assigned before the role change: `m1_` = Chamith's photos, `m2_` = Amit's, `m3_` = Shahana's, `m4_` = Umesha's. The session number is needed for the leakage-aware split in section 2.
 
 *Data ethics:* Only use photos you are allowed to share. Do not include identifiable people (faces), screens with personal information, or other sensitive details.
 
