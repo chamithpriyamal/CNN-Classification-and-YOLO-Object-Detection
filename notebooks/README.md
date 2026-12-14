@@ -73,9 +73,3 @@ A custom CNN from scratch, trained as a **baseline** (no dropout, no L2, no augm
 
 Training takes about 1–2 minutes on a laptop CPU.
 
-### For Member 3: how to continue from this baseline
-
-- Use the same split, seed (42), image size (224 × 224) and batch size (16) so the comparison with the baseline is fair, or state clearly what you changed.
-- Select the final model on **validation** performance. Do not tune on the test set. Evaluate the chosen model on the test set once.
-- Suggested starting points from the diagnosis: training-only data augmentation, dropout, L2, a smaller dense layer or lower learning rate, and EarlyStopping / ModelCheckpoint on `val_loss` (the baseline's best epoch was 9).
-- The baseline's per-epoch curves are in `outputs/baseline/baseline_history.csv`, so the comparison plot can be drawn without retraining.
