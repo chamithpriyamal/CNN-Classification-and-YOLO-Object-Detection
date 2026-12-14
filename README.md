@@ -1,7 +1,7 @@
 # Cat-Mug Detector
 
 **CNN classification and YOLO11n object detection of one custom object: a black mug with a white cat face.**
-Deep Learning Final Project 2026, Turku University of Applied Sciences.
+
 
 The project collects and annotates its own image dataset, trains a custom CNN from scratch to decide whether the cat mug is in a photo, and fine-tunes a pretrained YOLO11n detector to draw a box around it. Both models use exactly the same train/validation/test images. A small Gradio app demos both models side by side.
 
